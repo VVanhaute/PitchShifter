@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pitch Studio</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c5cff'/%3E%3Cpath d='M9 20V12M13 23V9M17 19v-6M21 22V10M25 18v-4' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+    <div id="unsupported" class="banner" hidden>
+        Ce navigateur ne prend pas en charge toutes les fonctions audio. Ouvrez Pitch Studio avec <strong>Google Chrome</strong> ou <strong>Microsoft Edge</strong>.
+    </div>
+
+    <header class="app-header">
+        <div class="brand">
+            <div class="logo" aria-hidden="true">
+                <svg viewBox="0 0 32 32"><path d="M9 20V12M13 23V9M17 19v-6M21 22V10M25 18v-4" /></svg>
+            </div>
+            <div>
+                <h1>Pitch Studio</h1>
+                <p>Transposez vos morceaux, demi-ton par demi-ton.</p>
+            </div>
+        </div>
+        <nav class="tabs" role="tablist">
+            <button class="tab active" role="tab" data-panel="pitch">
+                <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                Transposer
+            </button>
+            <button class="tab" role="tab" data-panel="record">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" class="fill" /></svg>
+                Écoute &amp; enregistrement
+            </button>
+            <button class="tab" role="tab" data-panel="live">
+                <svg viewBox="0 0 24 24"><path d="M2 12h3l3-8 4 16 3-10 2 2h5" /></svg>
+                Live
+                <span class="pill">bonus</span>
+            </button>
+        </nav>
+    </header>
+
+    <main class="layout">
+        <section class="workspace">
+
+            <!-- ============ TRANSPOSER ============ -->
+            <div class="panel active" id="panel-pitch" role="tabpanel">
+                <div class="card">
+                    <div class="card-title">
+                        <span class="step">1</span>
+                        <h2>Morceau source</h2>
+                    </div>
+                    <label class="dropzone" id="dropzone">
+                        <input type="file" id="file-input" accept="audio/*,.mp3,.wav,.flac,.ogg,.oga,.m4a,.aac,.opus,.webm" multiple>
+                        <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
+                        <div>
+                            <strong>Glissez un fichier audio ici</strong> ou <u>parcourez</u>
+                            <small>MP3, WAV, FLAC, OGG, M4A… Le fichier est ajouté à la bibliothèque.</small>
+                        </div>
+                    </label>
+
+                    <div class="source-track" id="source-track" hidden>
+                        <div class="source-head">
+                            <div>
+                                <div class="source-name" id="source-name"></div>
+                                <div class="source-meta" id="source-meta"></div>
+                            </div>
+                            <button class="btn ghost small" id="source-clear" title="Choisir un autre morceau">Changer</button>
+                        </div>
+                        <div class="waveform-wrap" id="waveform-wrap" title="Cliquez pour choisir le point de départ de la pré-écoute">
+                            <canvas id="waveform"></canvas>
+                            <div class="playhead" id="playhead"></div>
+                        </div>
+                        <p class="hint" id="source-hint" hidden></p>
+                    </div>
+                    <p class="hint muted" id="source-empty">Ou choisissez un morceau dans la bibliothèque avec le bouton <span class="kbd">♪</span> « Transposer ce morceau ».</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span class="step">2</span>
+                        <h2>Transposition</h2>
+                    </div>
+                    <div id="pitch-control"></div>
+                    <label class="switch">
+                        <input type="checkbox" id="preserve-tempo" checked>
+                        <span class="slider"></span>
+                        <span>
+                            <strong>Conserver le tempo</strong>
+                            <small>Décoché : effet « vinyle », la vitesse change avec la hauteur.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="card actions-card">
+                    <div class="card-title">
+                        <span class="step">3</span>
+                        <h2>Écouter &amp; convertir</h2>
+                    </div>
+                    <div class="actions">
+                        <button class="btn secondary" id="preview-btn" disabled>
+                            <svg viewBox="0 0 24 24" class="icon-play"><path d="M7 4v16l13-8z" class="fill" /></svg>
+                            <span>Pré-écouter</span>
+                        </button>
+                        <button class="btn primary" id="convert-btn" disabled>
+                            <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                            <span>Convertir et enregistrer</span>
+                        </button>
+                    </div>
+                    <div class="progress" id="convert-progress" hidden>
+                        <div class="progress-bar"><div class="progress-fill" id="convert-fill"></div></div>
+                        <div class="progress-label"><span id="convert-label">Calcul…</span><button class="link" id="convert-cancel">Annuler</button></div>
+                    </div>
+                    <p class="hint muted">La pré-écoute est calculée en temps réel ; la conversion utilise un algorithme plus précis (vocodeur de phase haute qualité) et produit un fichier WAV.</p>
+                </div>
+            </div>
+
+            <!-- ============ ÉCOUTE & ENREGISTREMENT ============ -->
+            <div class="panel" id="panel-record" role="tabpanel">
+                <div class="card">
+                    <div class="card-title">
+                        <span class="step">1</span>
+                        <h2>Que faut-il écouter ?</h2>
+                    </div>
+                    <div class="source-options" data-group="record">
+                        <label class="option">
+                            <input type="radio" name="record-source" value="tab" checked>
+                            <div>
+                                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M7 6.5h.01M10 6.5h.01" /></svg>
+                                <strong>Un onglet du navigateur</strong>
+                                <small>Spotify Web, YouTube, Deezer… dans Chrome / Edge.</small>
+                            </div>
+                        </label>
+                        <label class="option">
+                            <input type="radio" name="record-source" value="system">
+                            <div>
+                                <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" /><path d="M8 21h8M12 17v4" /></svg>
+                                <strong>Tout le son du PC</strong>
+                                <small>Sortie audio Windows (applications comprises).</small>
+                            </div>
+                        </label>
+                        <label class="option">
+                            <input type="radio" name="record-source" value="device">
+                            <div>
+                                <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+                                <strong>Un périphérique audio</strong>
+                                <small>Mixage stéréo, câble virtuel, micro…</small>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="device-row" id="record-device-row" hidden>
+                        <select id="record-device" class="select"></select>
+                        <button class="btn ghost small" data-action="refresh-devices" title="Actualiser la liste">↻</button>
+                        <button class="btn ghost small" data-action="unlock-devices" hidden>Afficher les noms</button>
+                    </div>
+                    <p class="hint muted" id="record-source-hint"></p>
+                </div>
+
+                <div class="card recorder-card">
+                    <div class="card-title">
+                        <span class="step">2</span>
+                        <h2>Enregistrer</h2>
+                    </div>
+                    <div class="recorder">
+                        <button class="rec-button" id="rec-btn" aria-label="Démarrer l'enregistrement">
+                            <span class="rec-dot"></span>
+                        </button>
+                        <div class="recorder-info">
+                            <div class="timer" id="rec-timer">00:00.0</div>
+                            <div class="rec-status" id="rec-status">Prêt à enregistrer</div>
+                            <div class="meter" id="rec-meter"><div class="meter-fill"></div><div class="meter-fill"></div></div>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <label class="field">
+                            <span>Nom du fichier</span>
+                            <input type="text" id="rec-name" placeholder="Enregistrement du …" class="input">
+                        </label>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="rec-monitor">
+                        <span class="slider"></span>
+                        <span><strong>Entendre la source pendant l'enregistrement</strong><small>Utile pour un périphérique d'entrée ; inutile pour un onglet (il reste audible).</small></span>
+                    </label>
+                    <label class="switch">
+                        <input type="checkbox" id="rec-open-after" checked>
+                        <span class="slider"></span>
+                        <span><strong>Ouvrir dans « Transposer » à la fin</strong><small>Pour re-pitcher immédiatement l'enregistrement.</small></span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- ============ LIVE ============ -->
+            <div class="panel" id="panel-live" role="tabpanel">
+                <div class="card info-card">
+                    <h2>Transposer un son en direct</h2>
+                    <p>Le son de la source est capturé, transposé en temps réel (latence ≈ <span id="live-latency-estimate">50</span> ms), puis rejoué sur la sortie de votre choix.</p>
+                    <div class="recipes">
+                        <details open>
+                            <summary>Spotify Web, YouTube… dans un onglet <span class="tag ok">le plus simple</span></summary>
+                            <ol>
+                                <li>Ouvrez le lecteur (ex. <em>open.spotify.com</em>) dans un autre onglet de Chrome / Edge.</li>
+                                <li>Source : <strong>Un onglet</strong>, puis <strong>Démarrer</strong> et choisissez cet onglet.</li>
+                                <li>Laissez cochée l'option <strong>« Partager aussi l'audio de l'onglet »</strong>.</li>
+                            </ol>
+                            <p class="muted">Le son d'origine de l'onglet est coupé automatiquement : vous n'entendez que la version transposée.</p>
+                        </details>
+                        <details>
+                            <summary>Application Spotify (ou toute application Windows)</summary>
+                            <ol>
+                                <li>Installez le câble audio virtuel gratuit <strong>VB-CABLE</strong> (vb-audio.com).</li>
+                                <li>Windows : <em>Paramètres › Son › Mélangeur de volume</em>, réglez la sortie de Spotify sur <strong>CABLE Input</strong>.</li>
+                                <li>Ici : source <strong>Périphérique</strong> = <strong>CABLE Output</strong>, sortie = vos haut-parleurs ou votre casque.</li>
+                            </ol>
+                            <p class="muted">Seul Spotify passe par le câble ; il est donc entendu uniquement en version transposée.</p>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span class="step">1</span>
+                        <h2>Routage</h2>
+                    </div>
+                    <div class="form-grid two">
+                        <label class="field">
+                            <span>Source</span>
+                            <select id="live-source" class="select">
+                                <option value="tab">Un onglet du navigateur</option>
+                                <option value="device">Un périphérique audio (ex. CABLE Output)</option>
+                                <option value="system">Tout le son du PC (risque d'écho)</option>
+                            </select>
+                        </label>
+                        <label class="field" id="live-device-field" hidden>
+                            <span>Périphérique d'entrée</span>
+                            <div class="device-row inline">
+                                <select id="live-device" class="select"></select>
+                                <button class="btn ghost small" data-action="refresh-devices" title="Actualiser la liste">↻</button>
+                            </div>
+                        </label>
+                        <label class="field">
+                            <span>Sortie audio</span>
+                            <div class="device-row inline">
+                                <select id="live-output" class="select"></select>
+                                <button class="btn ghost small" data-action="unlock-devices" hidden>Afficher les noms</button>
+                            </div>
+                        </label>
+                    </div>
+                    <p class="hint warn" id="live-system-warning" hidden>« Tout le son du PC » capture aussi ce que Pitch Studio joue : choisissez une sortie différente de la sortie Windows par défaut (ex. un casque) pour éviter l'effet larsen.</p>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">
+                        <span class="step">2</span>
+                        <h2>Transposition en direct</h2>
+                    </div>
+                    <div id="live-pitch-control"></div>
+                </div>
+
+                <div class="card live-card">
+                    <div class="live-controls">
+                        <button class="btn primary big" id="live-btn">
+                            <svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z" class="fill" /></svg>
+                            <span>Démarrer</span>
+                        </button>
+                        <button class="btn secondary" id="live-rec-btn" disabled>
+                            <span class="rec-dot small"></span>
+                            <span>Enregistrer la sortie</span>
+                        </button>
+                    </div>
+                    <div class="live-meters">
+                        <div><span>Entrée</span><div class="meter" id="live-meter-in"><div class="meter-fill"></div><div class="meter-fill"></div></div></div>
+                        <div><span>Sortie</span><div class="meter" id="live-meter-out"><div class="meter-fill"></div><div class="meter-fill"></div></div></div>
+                    </div>
+                    <div class="live-status" id="live-status">Arrêté</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ BIBLIOTHÈQUE ============ -->
+        <aside class="library">
+            <div class="library-head">
+                <div>
+                    <h2>Bibliothèque</h2>
+                    <div class="library-stats" id="library-stats">—</div>
+                </div>
+            </div>
+            <input type="search" id="library-search" class="input search" placeholder="Rechercher un morceau…">
+            <div class="filters" id="library-filters">
+                <button class="chip active" data-filter="all">Tous</button>
+                <button class="chip" data-filter="import">Importés</button>
+                <button class="chip" data-filter="recording">Enregistrés</button>
+                <button class="chip" data-filter="pitched">Transposés</button>
+            </div>
+            <ul class="track-list" id="track-list"></ul>
+            <div class="library-empty" id="library-empty" hidden>
+                <svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                <p>Aucun morceau pour l'instant.<br>Importez un fichier ou lancez un enregistrement.</p>
+            </div>
+            <div class="player" id="player">
+                <div class="player-name" id="player-name">Aucune lecture</div>
+                <audio id="player-audio" controls preload="metadata"></audio>
+            </div>
+        </aside>
+    </main>
+
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+
+    <script src="js/dsp.js"></script>
+    <script src="js/library.js"></script>
+    <script src="js/audio-engine.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
